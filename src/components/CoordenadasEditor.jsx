@@ -339,10 +339,14 @@ const CoordenadasEditor = ({
       const dx = pos.x - dragStart.x
       const dy = pos.y - dragStart.y
       
-      const newCoords = coords.map(coord => ({
-        x: `${((parseFloat(coord.x) / 100) * canvasRef.current.width + dx) / canvasRef.current.width * 100).toFixed(1)}%`,
-        y: `${((parseFloat(coord.y) / 100) * canvasRef.current.height + dy) / canvasRef.current.height * 100).toFixed(1)}%`
-      }))
+      const newCoords = coords.map(coord => {
+        const newX = ((parseFloat(coord.x) / 100) * canvasRef.current.width + dx) / canvasRef.current.width * 100
+        const newY = ((parseFloat(coord.y) / 100) * canvasRef.current.height + dy) / canvasRef.current.height * 100
+        return {
+          x: `${newX.toFixed(1)}%`,
+          y: `${newY.toFixed(1)}%`
+        }
+      })
       
       onCoordenadasChange(selectedEnv.id, newCoords)
       setDragStart(pos)
