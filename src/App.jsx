@@ -10,6 +10,7 @@ import { Upload, Camera, MapPin, User, Building, FileText, Zap, Volume2, Wifi, C
 import AmbientSelector from './components/AmbientSelector.jsx'
 import PlantaBaixa from './components/PlantaBaixa.jsx'
 import PlantaBaixaPreview from './components/PlantaBaixaPreview.jsx'
+import CoordenadasEditor from './components/CoordenadasEditor.jsx'
 import CalculadoraCustos from './components/CalculadoraCustos.jsx'
 import PropostaGenerator from './components/PropostaGenerator.jsx'
 import AdminPanel from './components/AdminPanel.jsx'
@@ -311,9 +312,10 @@ function App() {
             {/* Coluna Principal - Seleção e Planta */}
             <div className="lg:col-span-3 space-y-8">
               <Tabs defaultValue="ambientes" className="w-full">
-                <TabsList className="grid w-full grid-cols-4">
+                <TabsList className="grid w-full grid-cols-5">
                   <TabsTrigger value="ambientes">Seleção de Ambientes</TabsTrigger>
                   <TabsTrigger value="planta">Planta Baixa</TabsTrigger>
+                  <TabsTrigger value="coordenadas">Editor de Coordenadas</TabsTrigger>
                   <TabsTrigger value="proposta">Gerar Proposta</TabsTrigger>
                   <TabsTrigger value="admin">Administração</TabsTrigger>
                 </TabsList>
@@ -350,6 +352,16 @@ function App() {
                     coordenadasAmbientes={coordenadasAmbientes}
                     selectedAutomacao={selectedAutomacao}
                     selectedSom={selectedSom}
+                    onCoordenadasChange={handleCoordenadasChange}
+                    onAmbienteUpdate={handleAmbienteUpdate}
+                  />
+                </TabsContent>
+                
+                <TabsContent value="coordenadas">
+                  <CoordenadasEditor
+                    plantaBaixaUrl={plantaBaixaUrl}
+                    ambientes={ambientes}
+                    coordenadasAmbientes={coordenadasAmbientes}
                     onCoordenadasChange={handleCoordenadasChange}
                     onAmbienteUpdate={handleAmbienteUpdate}
                   />

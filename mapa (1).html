@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa de Coordenadas Unike</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js' defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0A0C1E;
+            color: #E0E0E0;
+            background-image:
+                linear-gradient(rgba(13, 17, 23, 0.95), rgba(13, 17, 23, 0.95)),
+                radial-gradient(circle at top left, rgba(67, 56, 202, 0.1), transparent 30%),
+                radial-gradient(circle at bottom right, rgba(107, 33, 168, 0.1), transparent 30%);
+        }
+        .container-area {
+            max-width: 1500px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .card {
+            background-color: rgba(22, 27, 34, 0.8);
+            border: 1px solid #30363D;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            border: 1px solid transparent;
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .btn-primary {
+            background-image: linear-gradient(to right, #4F46E5, #7C3AED);
+            color: white;
+            border: none;
+        }
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(79, 70, 229, 0.4);
+        }
+        .btn-secondary {
+            background-color: #21262D;
+            color: #C9D1D9;
+            border-color: #30363D;
+        }
+        .btn-secondary:hover:not(:disabled) {
+            border-color: #8B949E;
+            background-color: #30363D;
+        }
+        .btn-purple {
+            background-image: linear-gradient(to right, #6D28D9, #9333EA);
+            color: white;
+        }
+        .btn-purple:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(147, 51, 234, 0.4);
+        }
+        #image-container {
+            position: relative;
+            width: 100%;
+            margin: auto;
+            background-color: #010409;
+            border-radius: 6px;
+        }
+        #uploaded-image {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 6px;
+        }
+        #drawing-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            cursor: crosshair;
+        }
+        pre {
+            background-color: #010409;
+            color: #C9D1D9;
+            padding: 1rem;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            border: 1px solid #6366F1;
+            box-shadow: 0 0 3px #4F46E5, 0 0 3px #7C3AED;
+            position: relative;
+        }
+        .copy-btn-wrapper {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+        }
+        .tooltip {
+            position: relative;
+            display: inline-block;
+        }
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 140px;
+            background-color: #238636;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 5px 0;
+            position: absolute;
+            z-index: 10;
+            bottom: 150%;
+            left: 50%;
+            margin-left: -70px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .tooltip .tooltiptext::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: #238636 transparent transparent transparent;
+        }
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+        .env-name-span:focus {
+            outline: 1px solid #4F46E5;
+            background-color: #0D1117;
+            padding: 2px 4px;
+            border-radius: 4px;
+        }
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #8B949E;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .delete-btn:hover {
+            color: #F85149;
+        }
+        #results-page {
+            background-color: #0D1117;
+        }
+        .env-item:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="main-editor">
+        <div class="container-area space-y-8">
+            <header class="text-center mb-8">
+                 <img src="https://archintel.com.br/Archicoord.png" alt="Banner Archicoord Unike" class="mx-auto rounded-lg shadow-lg">
+            </header>
+
+            <div class="card p-6 flex flex-col md:flex-row items-center justify-center gap-4 flex-wrap">
+                <input type="file" id="image-loader" class="hidden" accept="image/*"/>
+                <button id="upload-button" class="btn btn-secondary">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="mr-2" viewBox="0 0 16 16"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/><path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708l3-3z"/></svg>
+                    Carregar Planta
+                </button>
+                 <button id="add-environment-button" class="btn btn-secondary" disabled>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="mr-2" viewBox="0 0 16 16"><path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h12zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2H2z"/><path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"/></svg>
+                    Adicionar Manualmente
+                </button>
+                <button id="ocr-selection-button" class="btn btn-secondary" disabled>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="mr-2" viewBox="0 0 16 16"><path d="M3 3h10v2H3V3zm0 4h5v2H3V7zm0 4h7v2H3v-2zm-2-9a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H2zm1 12V4h10v10H2z"/></svg>
+                    Identificar Nome da Área
+                </button>
+                <button id="ai-recognition-button" class="btn btn-secondary" disabled>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="mr-2" viewBox="0 0 16 16"><path d="M11.026 2.5a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5h-1zM14 6a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5h-1zM11.026 9.5a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5h-1z"/><path d="M2 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2H2zm12 1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h12zM3.5 12a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 0 1h-4a.5.5 0 0 1-.5-.5zm0-3a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 0 1h-6a.5.5 0 0 1-.5-.5zm0-3a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 0 1h-6a.5.5 0 0 1-.5-.5z"/></svg>
+                    Criar 5 ambientes aleatórios
+                </button>
+            </div>
+
+            <main class="space-y-8">
+                <div class="card p-4 md:p-6 space-y-4">
+                    <h2 class="text-xl font-semibold text-white">Planta Baixa</h2>
+                    <div id="image-container">
+                        <img id="uploaded-image" src="https://placehold.co/900x675/0A0C1E/30363D?text=Aguardando+planta+baixa..." alt="Planta baixa do usuário">
+                        <canvas id="drawing-canvas"></canvas>
+                    </div>
+                    <div id="undo-redo-bar" class="flex justify-center gap-4 pt-4">
+                        <button id="undo-button" class="btn btn-secondary" disabled>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="mr-2" viewBox="0 0 16 16"><path d="M8 3a5 5 0 1 1-4.546 2.914.5.5 0 0 0-.908-.417A6 6 0 1 0 8 2v1z"/><path d="M8 4.466V.534a.25.25 0 0 0-.41-.192L5.23 2.408a.25.25 0 0 0 0 .384l2.36 2.066A.25.25 0 0 0 8 4.466z"/></svg>
+                            Desfazer
+                        </button>
+                        <button id="redo-button" class="btn btn-secondary" disabled>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="mr-2" viewBox="0 0 16 16"><path d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1z"/><path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 2.066a.25.25 0 0 1 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466z"/></svg>
+                            Refazer
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card p-4 md:p-6 space-y-4">
+                    <h2 class="text-xl font-semibold text-white">Ambientes Delimitados</h2>
+                    <div id="environments-list" class="flex flex-wrap gap-3 text-gray-400">
+                        <p>Nenhum ambiente adicionado ainda.</p>
+                    </div>
+                    <button id="generate-map-button" class="btn btn-primary w-full mt-4" disabled>Gerar Mapa de Coordenadas</button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                     <div class="card p-6">
+                        <h3 class="text-lg font-semibold text-white mb-3">Importar Delimitações (Engenharia Reversa)</h3>
+                        <p class="text-sm text-gray-400 mb-4">Cole o código JSON gerado para carregar as delimitações na planta.</p>
+                        <textarea id="json-input" class="w-full h-24 bg-[#010409] border border-[#30363D] rounded-md p-2 text-sm text-gray-300 focus:ring-2 focus:ring-[#4F46E5] focus:border-[#4F46E5] transition" placeholder="Cole o código JSON de coordenadas aqui..."></textarea>
+                        <button id="import-json-button" class="btn btn-secondary w-full mt-4" disabled>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="mr-2" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M4 2a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H4zm0 1h8a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M13.5 1a.5.5 0 0 0-.5.5v2a.5.5 0 0 0 1 0v-2a.5.5 0 0 0-.5-.5zM15 4.5a.5.5 0 0 0-.5-.5h-2a.5.5 0 0 0 0 1h2a.5.5 0 0 0 .5-.5zM15 7.5a.5.5 0 0 0-.5-.5h-2a.5.5 0 0 0 0 1h2a.5.5 0 0 0 .5-.5zM15 10.5a.5.5 0 0 0-.5-.5h-2a.5.5 0 0 0 0 1h2a.5.5 0 0 0 .5-.5zM10.5 1a.5.5 0 0 0-.5.5v2a.5.5 0 0 0 1 0v-2a.5.5 0 0 0-.5-.5zM7.5 1a.5.5 0 0 0-.5.5v2a.5.5 0 0 0 1 0v-2a.5.5 0 0 0-.5-.5zM4.5 1a.5.5 0 0 0-.5.5v2a.5.5 0 0 0 1 0v-2a.5.5 0 0 0-.5-.5z"/></svg>
+                            Carregar Delimitações do Código
+                        </button>
+                    </div>
+                     <div class="card p-6">
+                        <h3 class="text-lg font-semibold text-white mb-3">Inserir Ambientes por Lista</h3>
+                        <p class="text-sm text-gray-400 mb-4">Insira um nome de ambiente por linha para adicioná-los em lote.</p>
+                        <textarea id="list-input" class="w-full h-24 bg-[#010409] border border-[#30363D] rounded-md p-2 text-sm text-gray-300 focus:ring-2 focus:ring-[#4F46E5] focus:border-[#4F46E5] transition" placeholder="Sala de Estar&#x0a;Cozinha&#x0a;Quarto 1..."></textarea>
+                        <button id="add-from-list-button" class="btn btn-secondary w-full mt-4" disabled>
+                           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="mr-2" viewBox="0 0 16 16"><path d="M2 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2zm10-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1z"/><path d="M2 5.5a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 0 1h-8a.5.5 0 0 1-.5-.5zm0 3a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 0 1h-8a.5.5 0 0 1-.5-.5zm0 3a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5z"/></svg>
+                            Adicionar da Lista
+                        </button>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div id="results-page" class="hidden">
+         <div class="container-area space-y-8 py-8">
+            <div id="pdf-content" class="p-8 card space-y-8">
+                <div class="text-center mb-8">
+                    <img src="https://unike.archintel.com.br/unike-logo-branca.png" alt="Logo Unike" class="mx-auto h-16 mb-4">
+                    <h1 class="text-3xl font-bold text-white">Mapa de Coordenadas Unike</h1>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div>
+                        <h2 class="text-xl font-semibold text-white mb-4">Planta Original</h2>
+                        <img id="result-original-image" class="rounded-lg border border-gray-600" src="" alt="Planta original">
+                    </div>
+                    <div>
+                        <h2 class="text-xl font-semibold text-white mb-4">Planta com Delimitações</h2>
+                        <canvas id="result-mapped-canvas" class="rounded-lg border border-gray-600 w-full"></canvas>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div>
+                        <h2 class="text-xl font-semibold text-white mb-4">Coordenadas Absolutas (JSON)</h2>
+                        <pre><div class="copy-btn-wrapper tooltip">
+                             <button onclick="copyCode('abs-coords-code')" class="btn btn-secondary !p-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z"/><path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5h3zM-1 7a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3A.5.5 0 0 1-1 7z"/></svg>
+                                <span class="tooltiptext">Copiado!</span>
+                            </button>
+                        </div><code id="abs-coords-code"></code></pre>
+                    </div>
+                     <div>
+                        <h2 class="text-xl font-semibold text-white mb-4">Coordenadas Relativas (JSON)</h2>
+                        <pre><div class="copy-btn-wrapper tooltip">
+                            <button onclick="copyCode('rel-coords-code')" class="btn btn-secondary !p-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z"/><path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5h3zM-1 7a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3A.5.5 0 0 1-1 7z"/></svg>
+                                <span class="tooltiptext">Copiado!</span>
+                            </button>
+                        </div><code id="rel-coords-code"></code></pre>
+                    </div>
+                </div>
+            </div>
+             <div class="text-center py-4 flex justify-center gap-4">
+                <button id="back-to-editor-button" class="btn btn-secondary">Voltar ao Editor</button>
+                <button id="save-pdf-button" class="btn btn-primary">Salvar PDF</button>
+            </div>
+         </div>
+    </div>
+
+
+    <script>
+        const { jsPDF } = window.jspdf;
+    
+        const mainEditorEl = document.getElementById('main-editor');
+        const resultsPageEl = document.getElementById('results-page');
+        const imageLoader = document.getElementById('image-loader');
+        const uploadButton = document.getElementById('upload-button');
+        const aiRecognitionButton = document.getElementById('ai-recognition-button');
+        const ocrSelectionButton = document.getElementById('ocr-selection-button');
+        const addEnvironmentButton = document.getElementById('add-environment-button');
+        const undoButton = document.getElementById('undo-button');
+        const redoButton = document.getElementById('redo-button');
+        const generateMapButton = document.getElementById('generate-map-button');
+        const savePdfButton = document.getElementById('save-pdf-button');
+        const backToEditorButton = document.getElementById('back-to-editor-button');
+        const image = document.getElementById('uploaded-image');
+        const canvas = document.getElementById('drawing-canvas');
+        const ctx = canvas.getContext('2d');
+        const environmentsList = document.getElementById('environments-list');
+        const jsonInputEl = document.getElementById('json-input');
+        const importJsonButtonEl = document.getElementById('import-json-button');
+        const listInputEl = document.getElementById('list-input');
+        const addFromListButtonEl = document.getElementById('add-from-list-button');
+        
+        // Result page elements
+        const resultOriginalImage = document.getElementById('result-original-image');
+        const resultMappedCanvas = document.getElementById('result-mapped-canvas');
+        const absCoordsCodeEl = document.getElementById('abs-coords-code');
+        const relCoordsCodeEl = document.getElementById('rel-coords-code');
+
+        let environments = [];
+        let colors = ['rgba(239, 83, 80, 0.5)', 'rgba(66, 165, 245, 0.5)', 'rgba(255, 238, 88, 0.5)', 'rgba(102, 187, 106, 0.5)', 'rgba(171, 71, 188, 0.5)', 'rgba(255, 167, 38, 0.5)', 'rgba(41, 182, 246, 0.5)', 'rgba(236, 64, 122, 0.5)', 'rgba(126, 87, 194, 0.5)', 'rgba(0, 150, 136, 0.5)'];
+        let nextColorIndex = 0;
+
+        // State for interactions
+        let selectedEnv = null;
+        let draggedPointIndex = -1;
+        let isDragging = false;
+        let dragStart = { x: 0, y: 0 };
+        const HANDLE_RADIUS = 3; 
+        let snapInfo = null; // { axis: 'x'/'y', value: number }
+
+        // History for Undo/Redo
+        let history = [];
+        let redoStack = [];
+
+        // --- Event Listeners ---
+        uploadButton.addEventListener('click', () => imageLoader.click());
+        imageLoader.addEventListener('change', handleImageUpload);
+        aiRecognitionButton.addEventListener('click', simulateAdvancedRecognition);
+        ocrSelectionButton.addEventListener('click', recognizeTextForSelected);
+        addEnvironmentButton.addEventListener('click', addNewEnvironment);
+        importJsonButtonEl.addEventListener('click', importEnvironmentsFromJSON);
+        addFromListButtonEl.addEventListener('click', addEnvironmentsFromList);
+        undoButton.addEventListener('click', undo);
+        redoButton.addEventListener('click', redo);
+        generateMapButton.addEventListener('click', showResultsPage);
+        backToEditorButton.addEventListener('click', () => {
+            mainEditorEl.classList.remove('hidden');
+            resultsPageEl.classList.add('hidden');
+        });
+        savePdfButton.addEventListener('click', generatePDF);
+        canvas.addEventListener('mousedown', onMouseDown);
+        canvas.addEventListener('mousemove', onMouseMove);
+        canvas.addEventListener('mouseup', onMouseUp);
+        canvas.addEventListener('dblclick', onDoubleClick);
+        canvas.addEventListener('contextmenu', onRightClick);
+        window.addEventListener('resize', resizeCanvasAndRedraw);
+        window.addEventListener('keydown', (e) => {
+            const isCmdOrCtrl = e.metaKey || e.ctrlKey;
+            if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) {
+                    redo();
+                } else {
+                    undo();
+                }
+            }
+            if (isCmdOrCtrl && e.key.toLowerCase() === 'r') {
+                 e.preventDefault();
+                 redo();
+            }
+        });
+
+        // --- History Functions ---
+        function saveState() {
+            redoStack = []; // Clear redo stack on new action
+            history.push(JSON.parse(JSON.stringify(environments))); // Deep copy
+            if (history.length > 20) { // Limit history size
+                history.shift();
+            }
+            updateUndoRedoButtons();
+        }
+
+        function undo() {
+            if (history.length > 1) { // Can't undo the initial empty state
+                redoStack.push(history.pop());
+                environments = JSON.parse(JSON.stringify(history[history.length - 1])); // Deep copy from new last state
+                selectedEnv = null; // Deselect to avoid weird state
+                updateUI();
+            }
+        }
+
+        function redo() {
+            if (redoStack.length > 0) {
+                const nextState = redoStack.pop();
+                history.push(nextState);
+                environments = JSON.parse(JSON.stringify(nextState)); // Deep copy
+                selectedEnv = null; // Deselect
+                updateUI();
+            }
+        }
+        
+        function updateUndoRedoButtons() {
+            // Undo Button
+            if (history.length <= 1) {
+                undoButton.disabled = true;
+                undoButton.classList.remove('btn-purple');
+                undoButton.classList.add('btn-secondary');
+            } else {
+                undoButton.disabled = false;
+                undoButton.classList.add('btn-purple');
+                undoButton.classList.remove('btn-secondary');
+            }
+            // Redo Button
+            if (redoStack.length === 0) {
+                redoButton.disabled = true;
+                redoButton.classList.remove('btn-purple');
+                redoButton.classList.add('btn-secondary');
+            } else {
+                redoButton.disabled = false;
+                redoButton.classList.add('btn-purple');
+                redoButton.classList.remove('btn-secondary');
+            }
+        }
+
+        // --- Main Functions ---
+        function handleImageUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                image.src = event.target.result;
+                image.onload = () => {
+                    environments = [];
+                    history = [];
+                    redoStack = [];
+                    saveState(); // Save initial empty state
+                    
+                    resizeCanvasAndRedraw();
+                    addEnvironmentButton.disabled = false;
+                    aiRecognitionButton.disabled = false;
+                    importJsonButtonEl.disabled = false;
+                    addFromListButtonEl.disabled = false;
+                    generateMapButton.disabled = true;
+                    updateUI();
+                }
+            }
+            reader.readAsDataURL(file);
+        }
+        
+        function simulateAdvancedRecognition() {
+            const w = canvas.width;
+            const h = canvas.height;
+            if (w === 0 || h === 0) {
+                alert("Por favor, carregue uma imagem primeiro.");
+                return;
+            }
+
+            for (let i = 0; i < 5; i++) {
+                const rectW = 50 + Math.random() * 100;
+                const rectH = 50 + Math.random() * 80;
+                const rectX = Math.random() * (w - rectW);
+                const rectY = Math.random() * (h - rectH);
+
+                const env = {
+                    id: Date.now() + i,
+                    name: `Ambiente Aleatório ${environments.length + i + 1}`,
+                    points: [
+                        { x: rectX, y: rectY },
+                        { x: rectX + rectW, y: rectY },
+                        { x: rectX + rectW, y: rectY + rectH },
+                        { x: rectX, y: rectY + rectH }
+                    ],
+                    color: colors[nextColorIndex++ % colors.length]
+                };
+                environments.push(env);
+            }
+            
+            saveState();
+            generateMapButton.disabled = false;
+            updateUI();
+        }
+
+        async function recognizeTextForSelected() {
+             if (!selectedEnv) {
+                alert("Por favor, selecione uma área primeiro.");
+                return;
+            }
+            
+            const points = selectedEnv.points;
+            const minX = Math.min(...points.map(p => p.x));
+            const minY = Math.min(...points.map(p => p.y));
+            const width = Math.max(...points.map(p => p.x)) - minX;
+            const height = Math.max(...points.map(p => p.y)) - minY;
+            if (width < 10 || height < 10) return;
+
+            ocrSelectionButton.disabled = true;
+            ocrSelectionButton.textContent = "Lendo...";
+
+            const cropCanvas = document.createElement('canvas');
+            cropCanvas.width = width;
+            cropCanvas.height = height;
+            cropCanvas.getContext('2d').drawImage(image, minX, minY, width, height, 0, 0, width, height);
+
+            try {
+                const worker = await Tesseract.createWorker('por');
+                const { data: { text } } = await worker.recognize(cropCanvas);
+                await worker.terminate();
+                if (text && text.trim().length > 0) {
+                    selectedEnv.name = text.trim().split('\n')[0];
+                    saveState();
+                    updateUI();
+                } else {
+                    alert('Nenhum texto legível encontrado na área selecionada.');
+                }
+            } catch (error) {
+                console.error(error);
+            } finally {
+                ocrSelectionButton.disabled = false;
+                ocrSelectionButton.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="mr-2" viewBox="0 0 16 16"><path d="M3 3h10v2H3V3zm0 4h5v2H3V7zm0 4h7v2H3v-2zm-2-9a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H2zm1 12V4h10v10H2z"/></svg>Identificar Nome da Área';
+            }
+        }
+
+        function importEnvironmentsFromJSON() {
+            const jsonString = jsonInputEl.value;
+            if (!jsonString.trim()) return;
+
+            try {
+                const data = JSON.parse(jsonString);
+                if (!data.ambientes || !Array.isArray(data.ambientes)) throw new Error("O JSON deve conter uma chave 'ambientes' que seja uma lista.");
+                
+                const newEnvironments = [];
+                for (const envData of data.ambientes) {
+                    if (!envData.nome || !envData.coordenadas || !Array.isArray(envData.coordenadas)) continue;
+
+                    const points = envData.coordenadas.map(coord => {
+                        if (typeof coord.x === 'string' && coord.x.includes('%')) {
+                            return { x: (parseFloat(coord.x) / 100) * canvas.width, y: (parseFloat(coord.y) / 100) * canvas.height };
+                        } else {
+                            return { x: coord.x, y: coord.y };
+                        }
+                    });
+
+                    newEnvironments.push({
+                        id: Date.now() + newEnvironments.length,
+                        name: envData.nome,
+                        points: points,
+                        color: colors[nextColorIndex++ % colors.length]
+                    });
+                }
+                environments = newEnvironments;
+                saveState();
+                selectedEnv = null;
+                generateMapButton.disabled = environments.length === 0;
+                updateUI();
+                jsonInputEl.value = ""; 
+                alert(`${environments.length} ambientes importados com sucesso!`);
+
+            } catch (error) {
+                alert("Erro ao importar o JSON: " + error.message);
+            }
+        }
+
+        function addEnvironmentsFromList() {
+            const namesText = listInputEl.value;
+            if (!namesText.trim()) return;
+            const names = namesText.split('\n').map(name => name.trim()).filter(name => name.length > 0);
+            const size = 50, margin = 10;
+            let currentX = 10, currentY = 10;
+
+            names.forEach(name => {
+                if (currentX + size > canvas.width) {
+                    currentX = 10;
+                    currentY += size + margin;
+                }
+                environments.push({
+                    id: Date.now() + Math.random(),
+                    name: name,
+                    points: [ { x: currentX, y: currentY }, { x: currentX + size, y: currentY }, { x: currentX + size, y: currentY + size }, { x: currentX, y: currentY + size } ],
+                    color: colors[nextColorIndex++ % colors.length]
+                });
+                currentX += size + margin;
+            });
+            saveState();
+            generateMapButton.disabled = environments.length === 0;
+            updateUI();
+            listInputEl.value = "";
+            alert(`${names.length} ambientes adicionados da lista!`);
+        }
+
+        function resizeCanvasAndRedraw() {
+            const newWidth = image.clientWidth;
+            const newHeight = image.clientHeight;
+            if (canvas.width === newWidth && canvas.height === newHeight) return;
+
+            const oldWidth = canvas.width || newWidth;
+            const oldHeight = canvas.height || newHeight;
+            canvas.width = newWidth;
+            canvas.height = newHeight;
+
+            if (oldWidth > 0 && oldHeight > 0) {
+                const ratioX = newWidth / oldWidth;
+                const ratioY = newHeight / oldHeight;
+                environments.forEach(env => env.points.forEach(p => { p.x *= ratioX; p.y *= ratioY; }));
+            }
+            updateUI();
+        }
+        
+        function addNewEnvironment() {
+            const env = {
+                id: Date.now(),
+                name: `Novo Ambiente ${environments.length + 1}`,
+                points: [ { x: canvas.width/2 - 50, y: canvas.height/2 - 40 }, { x: canvas.width/2 + 50, y: canvas.height/2 - 40 }, { x: canvas.width/2 + 50, y: canvas.height/2 + 40 }, { x: canvas.width/2 - 50, y: canvas.height/2 + 40 }, ],
+                color: colors[nextColorIndex++ % colors.length],
+            };
+            environments.push(env);
+            saveState();
+            selectedEnv = env; 
+            generateMapButton.disabled = false;
+            updateUI();
+        }
+        
+        function deleteEnvironment(envId) {
+            environments = environments.filter(env => env.id !== envId);
+            if (selectedEnv && selectedEnv.id === envId) selectedEnv = null;
+            saveState();
+            if (environments.length === 0) generateMapButton.disabled = true;
+            updateUI();
+        }
+
+        function drawEnvironments() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw snap guides if active
+            if (snapInfo) {
+                ctx.strokeStyle = 'rgba(124, 58, 237, 0.7)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                if (snapInfo.axis === 'x') {
+                    ctx.moveTo(snapInfo.value, 0);
+                    ctx.lineTo(snapInfo.value, canvas.height);
+                } else {
+                    ctx.moveTo(0, snapInfo.value);
+                    ctx.lineTo(canvas.width, snapInfo.value);
+                }
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            environments.forEach(env => {
+                ctx.fillStyle = env.color;
+                ctx.beginPath();
+                ctx.moveTo(env.points[0].x, env.points[0].y);
+                for (let i = 1; i < env.points.length; i++) ctx.lineTo(env.points[i].x, env.points[i].y);
+                ctx.closePath();
+                ctx.fill();
+
+                if (env === selectedEnv) {
+                    ctx.strokeStyle = '#4F46E5';
+                    // Thicker line if snapped
+                    ctx.lineWidth = (snapInfo && draggedPointIndex > -1) ? 4 : 2;
+                    ctx.stroke();
+                    env.points.forEach(p => {
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, HANDLE_RADIUS, 0, 2 * Math.PI);
+                        ctx.fillStyle = 'white';
+                        ctx.fill();
+                        ctx.strokeStyle = '#4F46E5';
+                        ctx.lineWidth = 1; // Reset for handle border
+                        ctx.stroke();
+                    });
+
+                    if (env.points.length > 0) {
+                        const centerX = env.points.reduce((sum, p) => sum + p.x, 0) / env.points.length;
+                        const centerY = env.points.reduce((sum, p) => sum + p.y, 0) / env.points.length;
+                        ctx.font = 'bold 14px Inter';
+                        ctx.fillStyle = 'white';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+                        ctx.shadowBlur = 5;
+                        ctx.fillText(env.name, centerX, centerY);
+                        ctx.shadowBlur = 0;
+                    }
+                }
+            });
+        }
+        
+        function updateUI() {
+            drawEnvironments();
+            updateEnvironmentsList();
+            ocrSelectionButton.disabled = (selectedEnv === null);
+            updateUndoRedoButtons();
+        }
+        
+        function updateEnvironmentsList() {
+            if (environments.length === 0) {
+                environmentsList.innerHTML = '<p>Nenhum ambiente adicionado ainda.</p>';
+                return;
+            }
+            environmentsList.innerHTML = '';
+            environments.forEach(env => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-2 p-2 rounded-md text-sm transition-shadow env-item';
+                div.style.backgroundColor = env.color.replace('0.5', '0.2');
+                if (env === selectedEnv) div.style.boxShadow = `0 0 0 2px ${env.color.replace('0.5', '1')}`;
+
+                div.innerHTML = `
+                    <div class="w-3 h-3 rounded-sm flex-shrink-0" style="background-color: ${env.color.replace('0.5', '1')}"></div>
+                    <span contenteditable="true" class="font-medium env-name-span" data-id="${env.id}">${env.name}</span>
+                    <button class="delete-btn" title="Excluir ambiente" data-id="${env.id}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/><path fill-rule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/></svg>
+                    </button>
+                `;
+                environmentsList.appendChild(div);
+            });
+            
+            document.querySelectorAll('.env-name-span').forEach(span => {
+                span.addEventListener('blur', e => {
+                    const env = environments.find(env => env.id === parseFloat(e.target.dataset.id));
+                    if (env) {
+                       if (env.name !== e.target.textContent) {
+                           env.name = e.target.textContent;
+                           saveState();
+                       }
+                    }
+                });
+                span.addEventListener('keydown', e => { if (e.key === 'Enter') {e.preventDefault(); e.target.blur();} });
+            });
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', e => deleteEnvironment(parseFloat(e.currentTarget.dataset.id)));
+            });
+        }
+
+        // --- Mouse/Interaction Handlers ---
+        function onMouseDown(e) {
+            if (e.button !== 0) return; // Only left click
+            const pos = getMousePos(e);
+            let clickedOnSomething = false;
+            draggedPointIndex = -1;
+            isDragging = false;
+
+            for (const env of [...environments].reverse()) {
+                 for (let i = 0; i < env.points.length; i++) {
+                    const dist = Math.sqrt((pos.x - env.points[i].x)**2 + (pos.y - env.points[i].y)**2);
+                    if (dist <= HANDLE_RADIUS * 2) { 
+                        selectedEnv = env;
+                        draggedPointIndex = i;
+                        canvas.style.cursor = 'move';
+                        clickedOnSomething = true; break;
+                    }
+                }
+                if (clickedOnSomething) break;
+                
+                if (isPointInPolygon(pos, env.points)) {
+                    selectedEnv = env;
+                    isDragging = true;
+                    dragStart = pos;
+                    canvas.style.cursor = 'grabbing';
+                    clickedOnSomething = true; break;
+                }
+            }
+            if (!clickedOnSomething) selectedEnv = null;
+            updateUI(); 
+        }
+
+        function onMouseMove(e) {
+            if (!selectedEnv) return;
+            const pos = getMousePos(e);
+            snapInfo = null;
+            
+            if (draggedPointIndex > -1) {
+                let tempPos = { x: pos.x, y: pos.y };
+                const snapThreshold = 5; 
+                
+                const prevIndex = (draggedPointIndex - 1 + selectedEnv.points.length) % selectedEnv.points.length;
+                const nextIndex = (draggedPointIndex + 1) % selectedEnv.points.length;
+                const prevPoint = selectedEnv.points[prevIndex];
+                const nextPoint = selectedEnv.points[nextIndex];
+                
+                // Snap X
+                if (Math.abs(tempPos.x - prevPoint.x) < snapThreshold) { tempPos.x = prevPoint.x; snapInfo = { axis: 'x', value: prevPoint.x }; }
+                if (Math.abs(tempPos.x - nextPoint.x) < snapThreshold) { tempPos.x = nextPoint.x; snapInfo = { axis: 'x', value: nextPoint.x }; }
+                // Snap Y
+                if (Math.abs(tempPos.y - prevPoint.y) < snapThreshold) { tempPos.y = prevPoint.y; snapInfo = { axis: 'y', value: prevPoint.y }; }
+                if (Math.abs(tempPos.y - nextPoint.y) < snapThreshold) { tempPos.y = nextPoint.y; snapInfo = { axis: 'y', value: nextPoint.y }; }
+                
+                if (selectedEnv.points.length === 4) {
+                    const oppositeIndex = (draggedPointIndex + 2) % 4;
+                    const adjIndex1 = (draggedPointIndex + 1) % 4;
+                    const adjIndex2 = (draggedPointIndex + 3) % 4;
+                    const oppositePoint = selectedEnv.points[oppositeIndex];
+                    selectedEnv.points[draggedPointIndex].x = tempPos.x;
+                    selectedEnv.points[draggedPointIndex].y = tempPos.y;
+                    selectedEnv.points[adjIndex1].x = oppositePoint.x;
+                    selectedEnv.points[adjIndex1].y = tempPos.y;
+                    selectedEnv.points[adjIndex2].x = tempPos.x;
+                    selectedEnv.points[adjIndex2].y = oppositePoint.y;
+                } else {
+                    selectedEnv.points[draggedPointIndex].x = tempPos.x;
+                    selectedEnv.points[draggedPointIndex].y = tempPos.y;
+                }
+            } else if (isDragging) {
+                const dx = pos.x - dragStart.x;
+                const dy = pos.y - dragStart.y;
+                selectedEnv.points.forEach(p => { p.x += dx; p.y += dy; });
+                dragStart = pos;
+            }
+            updateUI();
+        }
+
+        function onMouseUp() {
+            if (draggedPointIndex > -1 || isDragging) {
+                saveState();
+            }
+            draggedPointIndex = -1;
+            isDragging = false;
+            snapInfo = null;
+            canvas.style.cursor = 'crosshair';
+            updateUI(); // Redraw once more without snap lines
+        }
+
+        function onDoubleClick(e) {
+            if (!selectedEnv) return;
+            const pos = getMousePos(e);
+            let closestEdgeIndex = -1, minDistance = Infinity;
+
+            for (let i = 0; i < selectedEnv.points.length; i++) {
+                const p1 = selectedEnv.points[i], p2 = selectedEnv.points[(i + 1) % selectedEnv.points.length];
+                const l2 = (p1.x - p2.x)**2 + (p1.y - p2.y)**2;
+                if (l2 === 0) continue;
+                let t = Math.max(0, Math.min(1, ((pos.x - p1.x) * (p2.x - p1.x) + (pos.y - p1.y) * (p2.y - p1.y)) / l2));
+                const projection = { x: p1.x + t * (p2.x - p1.x), y: p1.y + t * (p2.y - p1.y) };
+                const dist = Math.sqrt((pos.x - projection.x)**2 + (pos.y - projection.y)**2);
+                if (dist < minDistance) { minDistance = dist; closestEdgeIndex = i; }
+            }
+            if (closestEdgeIndex > -1) { 
+                selectedEnv.points.splice(closestEdgeIndex + 1, 0, pos); 
+                saveState();
+                updateUI(); 
+            }
+        }
+        
+        function onRightClick(e) {
+            e.preventDefault();
+            const pos = getMousePos(e);
+            if (!selectedEnv) return;
+            
+            for (let i = 0; i < selectedEnv.points.length; i++) {
+                const dist = Math.sqrt((pos.x - selectedEnv.points[i].x)**2 + (pos.y - selectedEnv.points[i].y)**2);
+                if (dist <= HANDLE_RADIUS * 2) {
+                    if (selectedEnv.points.length > 3) {
+                        selectedEnv.points.splice(i, 1);
+                        saveState();
+                        updateUI();
+                    } else {
+                        alert("Um ambiente precisa ter no mínimo 3 pontos.");
+                    }
+                    return; 
+                }
+            }
+        }
+        
+        // --- Utility & Page Generation ---
+        function getMousePos(evt) {
+            const rect = canvas.getBoundingClientRect();
+            return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };
+        }
+
+        function isPointInPolygon(point, polygon) {
+            let isInside = false;
+            for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+                const xi = polygon[i].x, yi = polygon[i].y;
+                const xj = polygon[j].x, yj = polygon[j].y;
+                if (((yi > point.y) !== (yj > point.y)) && (point.x < (xj - xi) * (point.y - yi) / (yj - yi) + xi)) isInside = !isInside;
+            }
+            return isInside;
+        }
+
+        function showResultsPage() {
+            if (environments.length === 0) return;
+            mainEditorEl.classList.add('hidden');
+            resultsPageEl.classList.remove('hidden');
+
+            resultOriginalImage.src = image.src;
+
+            const absoluteData = { ambientes: environments.map(env => ({ nome: env.name, coordenadas: env.points.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) })) })) };
+            const relativeData = { ambientes: environments.map(env => ({ nome: env.name, coordenadas: env.points.map(p => ({ x: `${((p.x / canvas.width) * 100).toFixed(1)}%`, y: `${((p.y / canvas.height) * 100).toFixed(1)}%` })) })) };
+
+            absCoordsCodeEl.textContent = JSON.stringify(absoluteData, null, 2);
+            relCoordsCodeEl.textContent = JSON.stringify(relativeData, null, 2);
+            
+            const resCanvas = resultMappedCanvas;
+            const resCtx = resCanvas.getContext('2d');
+            resCanvas.width = image.naturalWidth;
+            resCanvas.height = image.naturalHeight;
+            resCtx.drawImage(image, 0, 0);
+            const ratioX = image.naturalWidth / canvas.width;
+            const ratioY = image.naturalHeight / canvas.height;
+
+            environments.forEach(env => {
+                resCtx.fillStyle = env.color;
+                resCtx.beginPath();
+                const first = env.points[0];
+                resCtx.moveTo(first.x * ratioX, first.y * ratioY);
+                for (let i = 1; i < env.points.length; i++) resCtx.lineTo(env.points[i].x * ratioX, env.points[i].y * ratioY);
+                resCtx.closePath();
+                resCtx.fill();
+            });
+        }
+        
+        async function generatePDF() {
+            const pdfContent = document.getElementById('pdf-content');
+            savePdfButton.textContent = "Gerando PDF...";
+            savePdfButton.disabled = true;
+
+            const pdfCanvas = await html2canvas(pdfContent, { scale: 2, useCORS: true, backgroundColor: '#161B22'});
+            const imgData = pdfCanvas.toDataURL('image/png');
+            
+            const pdf = new jsPDF({
+                orientation: 'landscape',
+                unit: 'px',
+                format: [pdfCanvas.width, pdfCanvas.height]
+            });
+
+            pdf.addImage(imgData, 'PNG', 0, 0, pdfCanvas.width, pdfCanvas.height);
+            pdf.save('mapa-de-coordenadas-unike.pdf');
+            
+            savePdfButton.textContent = "Salvar PDF";
+            savePdfButton.disabled = false;
+        }
+        
+        function copyCode(elementId) {
+            const codeToCopy = document.getElementById(elementId).textContent;
+            const textArea = document.createElement("textarea");
+            textArea.value = codeToCopy;
+            textArea.style.position = "fixed";
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                const tooltip = document.querySelector(`#${elementId}`).parentElement.querySelector('.tooltiptext');
+                tooltip.style.visibility = "visible";
+                tooltip.style.opacity = 1;
+                setTimeout(() => { tooltip.style.visibility = "hidden"; tooltip.style.opacity = 0; }, 2000);
+            } catch (err) { console.error('Falha ao copiar texto: ', err); }
+            document.body.removeChild(textArea);
+        }
+    </script>
+</body>
+</html>
+

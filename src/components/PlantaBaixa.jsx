@@ -65,13 +65,16 @@ const PlantaBaixa = ({
     // Limpar canvas
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     
-    // Desenhar polígonos dos ambientes
+    // Desenhar polígonos dos ambientes - apenas os selecionados
     Object.entries(coordenadasAmbientes).forEach(([ambienteId, coords]) => {
       const ambiente = ambientes.find(a => a.id === ambienteId)
       if (!ambiente || !coords || !Array.isArray(coords)) return
       
       const isSelectedAutomacao = selectedAutomacao.has(ambienteId)
       const isSelectedSom = selectedSom.has(ambienteId)
+      
+      // Só desenhar se o ambiente estiver selecionado
+      if (!isSelectedAutomacao && !isSelectedSom) return
       
       // Definir cor baseada na seleção - azul marinho com transparência
       let fillColor = 'rgba(0, 0, 128, 0.5)' // Azul marinho com 50% transparência

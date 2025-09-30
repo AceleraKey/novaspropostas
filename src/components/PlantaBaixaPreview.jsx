@@ -50,7 +50,7 @@ const PlantaBaixaPreview = ({
     // Limpar canvas
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     
-    // Desenhar polígonos dos ambientes
+    // Desenhar polígonos dos ambientes - apenas os selecionados
     Object.entries(coordenadasAmbientes).forEach(([ambienteId, coords]) => {
       const ambiente = ambientes.find(a => a.id === ambienteId)
       if (!ambiente || !coords || !Array.isArray(coords)) return
@@ -58,20 +58,23 @@ const PlantaBaixaPreview = ({
       const isSelectedAutomacao = selectedAutomacao.has(ambienteId)
       const isSelectedSom = selectedSom.has(ambienteId)
       
+      // Só desenhar se o ambiente estiver selecionado
+      if (!isSelectedAutomacao && !isSelectedSom) return
+      
       // Definir cor baseada na seleção
-      let fillColor = 'rgba(0, 0, 128, 0.3)' // Azul marinho com transparência reduzida
-      let strokeColor = 'rgba(0, 0, 128, 0.8)'
+      let fillColor = 'rgba(0, 0, 128, 0.5)' // Azul marinho com transparência
+      let strokeColor = 'rgba(0, 0, 128, 1)'
       
       if (isSelectedAutomacao && isSelectedSom) {
-        fillColor = 'rgba(147, 51, 234, 0.4)' // Roxo para ambos
+        fillColor = 'rgba(147, 51, 234, 0.5)' // Roxo para ambos
         strokeColor = 'rgba(147, 51, 234, 1)'
       } else if (isSelectedAutomacao) {
         fillColor = ambiente.highlight 
-          ? 'rgba(202, 138, 4, 0.4)' // Amarelo para highlight
-          : 'rgba(0, 0, 128, 0.4)' // Azul marinho para automação
+          ? 'rgba(202, 138, 4, 0.5)' // Amarelo para highlight
+          : 'rgba(0, 0, 128, 0.5)' // Azul marinho para automação
         strokeColor = ambiente.highlight ? 'rgba(202, 138, 4, 1)' : 'rgba(0, 0, 128, 1)'
       } else if (isSelectedSom) {
-        fillColor = 'rgba(107, 33, 168, 0.4)' // Roxo para som
+        fillColor = 'rgba(107, 33, 168, 0.5)' // Roxo para som
         strokeColor = 'rgba(107, 33, 168, 1)'
       }
       
