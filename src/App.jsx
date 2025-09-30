@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label.jsx'
 import { Textarea } from '@/components/ui/textarea.jsx'
 import { Checkbox } from '@/components/ui/checkbox.jsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.jsx'
-import { Upload, Camera, MapPin, User, Building, FileText, Zap, Volume2, Wifi, Cable, ArrowLeft, ArrowRight } from 'lucide-react'
+import { Upload, Camera, MapPin, User, Building, FileText, Zap, Volume2, Wifi, Cable, ArrowLeft, ArrowRight, CheckCircle } from 'lucide-react'
 import AmbientSelector from './components/AmbientSelector.jsx'
 import PlantaBaixa from './components/PlantaBaixa.jsx'
 import CalculadoraCustos from './components/CalculadoraCustos.jsx'
@@ -33,7 +33,7 @@ const AMBIENTES_PADRAO = [
 function App() {
   const [currentView, setCurrentView] = useState('form') // 'form' ou 'selector'
   const [currentStep, setCurrentStep] = useState(1)
-  const totalSteps = 4
+  const totalSteps = 5
 
   // Estados do formulário
   const [formData, setFormData] = useState({
@@ -50,7 +50,8 @@ function App() {
   })
 
   // Estados do sistema de seleção
-  const [ambientes, setAmbientes] = useState(AMBIENTES_PADRAO)
+  const [ambientes, setAmbientes] = useState([])
+  const [ambientesImportados, setAmbientesImportados] = useState(false)
   const [selectedAutomacao, setSelectedAutomacao] = useState(new Set())
   const [selectedSom, setSelectedSom] = useState(new Set())
   const [selectedOpcionais, setSelectedOpcionais] = useState(new Set())
@@ -120,6 +121,10 @@ function App() {
   }
 
   const handleSubmit = () => {
+    if (!ambientesImportados || ambientes.length === 0) {
+      alert('Por favor, importe as coordenadas dos ambientes antes de continuar.')
+      return
+    }
     console.log('Dados do formulário:', formData)
     setCurrentView('selector')
   }
@@ -172,44 +177,22 @@ function App() {
   const handleImportCoordenadas = (coordenadasData) => {
     // Criar novos ambientes baseados nas coordenadas importadas
     const novosAmbientes = coordenadasData.map((item, index) => {
-      const ambienteExistente = ambientes.find(a => a.nome.toLowerCase() === item.nome.toLowerCase())
-      
-      if (ambienteExistente) {
-        // Atualizar ambiente existente com coordenadas
-        return {
-          ...ambienteExistente,
-          coordenadas: item.coordenadas
-        }
-      } else {
-        // Criar novo ambiente
-        return {
-          id: `ambiente-${Date.now()}-${index}`,
-          nome: item.nome,
-          circuitos: 0,
-          tvs: 0,
-          ar_condicionados: 0,
-          smartpads_originais: 0,
-          smartpads_incluidos: false,
-          caixas_som: 0,
-          tem_subwoofer: null,
-          coordenadas: item.coordenadas
-        }
+      return {
+        id: `ambiente-${Date.now()}-${index}`,
+        nome: item.nome,
+        circuitos: 0,
+        tvs: 0,
+        ar_condicionados: 0,
+        smartpads_originais: 0,
+        smartpads_incluidos: false,
+        caixas_som: 0,
+        tem_subwoofer: null,
+        coordenadas: item.coordenadas
       }
     })
 
-    // Atualizar ambientes existentes e adicionar novos
-    const ambientesAtualizados = ambientes.map(ambiente => {
-      const novoAmbiente = novosAmbientes.find(n => n.nome.toLowerCase() === ambiente.nome.toLowerCase())
-      return novoAmbiente || ambiente
-    })
-
-    // Adicionar novos ambientes que não existiam
-    const ambientesExistentes = ambientes.map(a => a.nome.toLowerCase())
-    const novosAmbientesParaAdicionar = novosAmbientes.filter(n => 
-      !ambientesExistentes.includes(n.nome.toLowerCase())
-    )
-
-    setAmbientes([...ambientesAtualizados, ...novosAmbientesParaAdicionar])
+    setAmbientes(novosAmbientes)
+    setAmbientesImportados(true)
     
     // Atualizar coordenadas na planta baixa
     const coordenadasMap = {}
@@ -218,7 +201,7 @@ function App() {
         coordenadasMap[ambiente.id] = ambiente.coordenadas
       }
     })
-    setCoordenadasAmbientes(prev => ({ ...prev, ...coordenadasMap }))
+    setCoordenadasAmbientes(coordenadasMap)
   }
 
   const handleExportAmbientes = () => {
@@ -327,11 +310,9 @@ function App() {
             {/* Coluna Principal - Seleção e Planta */}
             <div className="lg:col-span-3 space-y-8">
               <Tabs defaultValue="ambientes" className="w-full">
-                <TabsList className="grid w-full grid-cols-6">
+                <TabsList className="grid w-full grid-cols-4">
                   <TabsTrigger value="ambientes">Seleção de Ambientes</TabsTrigger>
                   <TabsTrigger value="planta">Planta Baixa</TabsTrigger>
-                  <TabsTrigger value="coordenadas">Importar Coordenadas</TabsTrigger>
-                  <TabsTrigger value="planilha">Importar Planilha</TabsTrigger>
                   <TabsTrigger value="proposta">Gerar Proposta</TabsTrigger>
                   <TabsTrigger value="admin">Administração</TabsTrigger>
                 </TabsList>
@@ -379,22 +360,6 @@ function App() {
                     onGerarProposta={(proposta) => {
                       console.log('Proposta gerada:', proposta)
                     }}
-                  />
-                </TabsContent>
-                
-                <TabsContent value="coordenadas">
-                  <CoordenadasImporter
-                    onImportCoordenadas={handleImportCoordenadas}
-                    onExportAmbientes={handleExportAmbientes}
-                    ambientes={ambientes}
-                  />
-                </TabsContent>
-                
-                <TabsContent value="planilha">
-                  <PlanilhaImporter
-                    ambientes={ambientes}
-                    onImportQuantitativos={handleImportQuantitativos}
-                    onExportQuantitativos={handleExportAmbientes}
                   />
                 </TabsContent>
                 
@@ -679,8 +644,42 @@ function App() {
           </Card>
         )}
 
-        {/* Step 4: Observações e Finalização */}
+        {/* Step 4: Importar Coordenadas dos Ambientes */}
         {currentStep === 4 && (
+          <Card className="w-full">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <MapPin className="h-6 w-6 text-blue-600" />
+                Importar Coordenadas dos Ambientes
+              </CardTitle>
+              <CardDescription>
+                Importe as coordenadas dos ambientes para gerar automaticamente as marcações na planta baixa
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <CoordenadasImporter
+                onImportCoordenadas={handleImportCoordenadas}
+                onExportAmbientes={handleExportAmbientes}
+                ambientes={ambientes}
+              />
+              
+              {ambientesImportados && ambientes.length > 0 && (
+                <div className="mt-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+                  <div className="flex items-center gap-2 text-green-800">
+                    <CheckCircle className="h-5 w-5" />
+                    <span className="font-medium">Coordenadas importadas com sucesso!</span>
+                  </div>
+                  <p className="text-sm text-green-700 mt-1">
+                    {ambientes.length} ambientes importados e prontos para configuração.
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Step 5: Observações e Finalização */}
+        {currentStep === 5 && (
           <Card className="w-full">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -742,7 +741,7 @@ function App() {
             <Button 
               onClick={handleSubmit}
               className="bg-blue-600 hover:bg-blue-700"
-              disabled={!formData.nomeCliente || !formData.nomeArquiteto || formData.categorias.length === 0}
+              disabled={!formData.nomeCliente || !formData.nomeArquiteto || formData.categorias.length === 0 || !ambientesImportados}
             >
               Iniciar Seleção
               <ArrowRight className="h-4 w-4 ml-2" />

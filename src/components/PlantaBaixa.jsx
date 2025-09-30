@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.j
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
-import { MapPin, Plus, Trash2, Edit3 } from 'lucide-react'
+import { MapPin, Plus, Trash2, Edit3, MousePointer } from 'lucide-react'
 
 const PlantaBaixa = ({ 
   plantaBaixaUrl, 
@@ -16,8 +16,8 @@ const PlantaBaixa = ({
   const [isEditMode, setIsEditMode] = useState(false)
   const [selectedAmbiente, setSelectedAmbiente] = useState(null)
   const [isDrawing, setIsDrawing] = useState(false)
-  const [startPoint, setStartPoint] = useState(null)
-  const [tempRect, setTempRect] = useState(null)
+  const [currentPolygon, setCurrentPolygon] = useState([])
+  const [tempPoint, setTempPoint] = useState(null)
   const canvasRef = useRef(null)
   const imageRef = useRef(null)
 
@@ -31,6 +31,24 @@ const PlantaBaixa = ({
     }
   }
 
+  const drawPolygon = (ctx, points, fillColor, strokeColor) => {
+    if (points.length < 3) return
+    
+    ctx.beginPath()
+    ctx.moveTo(points[0].x, points[0].y)
+    
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i].x, points[i].y)
+    }
+    
+    ctx.closePath()
+    ctx.fillStyle = fillColor
+    ctx.fill()
+    ctx.strokeStyle = strokeColor
+    ctx.lineWidth = 2
+    ctx.stroke()
+  }
+
   const redrawCanvas = () => {
     if (!canvasRef.current || !imageRef.current) return
     
@@ -41,63 +59,90 @@ const PlantaBaixa = ({
     // Limpar canvas
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     
-    // Desenhar retângulos dos ambientes
+    // Desenhar polígonos dos ambientes
     Object.entries(coordenadasAmbientes).forEach(([ambienteId, coords]) => {
       const ambiente = ambientes.find(a => a.id === ambienteId)
-      if (!ambiente || !coords) return
+      if (!ambiente || !coords || !Array.isArray(coords)) return
       
       const isSelectedAutomacao = selectedAutomacao.has(ambienteId)
       const isSelectedSom = selectedSom.has(ambienteId)
       
-      // Definir cor baseada na seleção
-      let fillColor = 'rgba(200, 200, 200, 0.3)'
-      let strokeColor = 'rgba(100, 100, 100, 0.8)'
+      // Definir cor baseada na seleção - azul marinho com transparência
+      let fillColor = 'rgba(0, 0, 128, 0.5)' // Azul marinho com 50% transparência
+      let strokeColor = 'rgba(0, 0, 128, 1)' // Azul marinho sólido
       
       if (isSelectedAutomacao && isSelectedSom) {
-        fillColor = 'rgba(147, 51, 234, 0.4)' // Roxo para ambos
+        fillColor = 'rgba(147, 51, 234, 0.5)' // Roxo para ambos
         strokeColor = 'rgba(147, 51, 234, 1)'
       } else if (isSelectedAutomacao) {
         fillColor = ambiente.highlight 
-          ? 'rgba(202, 138, 4, 0.4)' // Amarelo para highlight
-          : 'rgba(23, 37, 84, 0.4)' // Azul para automação
-        strokeColor = ambiente.highlight ? 'rgba(202, 138, 4, 1)' : 'rgba(23, 37, 84, 1)'
+          ? 'rgba(202, 138, 4, 0.5)' // Amarelo para highlight
+          : 'rgba(0, 0, 128, 0.5)' // Azul marinho para automação
+        strokeColor = ambiente.highlight ? 'rgba(202, 138, 4, 1)' : 'rgba(0, 0, 128, 1)'
       } else if (isSelectedSom) {
-        fillColor = 'rgba(107, 33, 168, 0.4)' // Roxo para som
+        fillColor = 'rgba(107, 33, 168, 0.5)' // Roxo para som
         strokeColor = 'rgba(107, 33, 168, 1)'
       }
       
-      // Desenhar retângulo
-      ctx.fillStyle = fillColor
-      ctx.strokeStyle = strokeColor
-      ctx.lineWidth = 2
+      // Converter coordenadas percentuais para pixels
+      const points = coords.map(coord => ({
+        x: (parseFloat(coord.x) / 100) * canvas.width,
+        y: (parseFloat(coord.y) / 100) * canvas.height
+      }))
       
-      ctx.fillRect(coords.x, coords.y, coords.width, coords.height)
-      ctx.strokeRect(coords.x, coords.y, coords.width, coords.height)
+      // Desenhar polígono
+      drawPolygon(ctx, points, fillColor, strokeColor)
+      
+      // Calcular centro do polígono para o label
+      const centerX = points.reduce((sum, p) => sum + p.x, 0) / points.length
+      const centerY = points.reduce((sum, p) => sum + p.y, 0) / points.length
       
       // Desenhar label do ambiente
       ctx.fillStyle = strokeColor
-      ctx.font = '12px Arial'
+      ctx.font = 'bold 12px Arial'
       ctx.textAlign = 'center'
-      ctx.fillText(
-        ambiente.nome, 
-        coords.x + coords.width / 2, 
-        coords.y + coords.height / 2
-      )
+      ctx.fillText(ambiente.nome, centerX, centerY)
     })
     
-    // Desenhar retângulo temporário durante o desenho
-    if (tempRect) {
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.3)'
-      ctx.strokeStyle = 'rgba(59, 130, 246, 1)'
-      ctx.lineWidth = 2
-      ctx.fillRect(tempRect.x, tempRect.y, tempRect.width, tempRect.height)
-      ctx.strokeRect(tempRect.x, tempRect.y, tempRect.width, tempRect.height)
+    // Desenhar polígono temporário durante o desenho
+    if (currentPolygon.length > 0) {
+      const tempPoints = [...currentPolygon]
+      if (tempPoint) {
+        tempPoints.push(tempPoint)
+      }
+      
+      if (tempPoints.length >= 3) {
+        drawPolygon(ctx, tempPoints, 'rgba(59, 130, 246, 0.3)', 'rgba(59, 130, 246, 1)')
+      }
+      
+      // Desenhar pontos do polígono
+      ctx.fillStyle = 'rgba(59, 130, 246, 1)'
+      tempPoints.forEach(point => {
+        ctx.beginPath()
+        ctx.arc(point.x, point.y, 4, 0, 2 * Math.PI)
+        ctx.fill()
+      })
+      
+      // Desenhar linhas entre pontos
+      if (tempPoints.length > 1) {
+        ctx.strokeStyle = 'rgba(59, 130, 246, 1)'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.moveTo(tempPoints[0].x, tempPoints[0].y)
+        for (let i = 1; i < tempPoints.length; i++) {
+          ctx.lineTo(tempPoints[i].x, tempPoints[i].y)
+        }
+        if (tempPoint) {
+          ctx.lineTo(tempPoint.x, tempPoint.y)
+        }
+        ctx.stroke()
+      }
     }
   }
 
   useEffect(() => {
     redrawCanvas()
-  }, [coordenadasAmbientes, selectedAutomacao, selectedSom, tempRect])
+  }, [coordenadasAmbientes, selectedAutomacao, selectedSom, currentPolygon, tempPoint])
 
   const getCanvasCoordinates = (e) => {
     const canvas = canvasRef.current
@@ -116,46 +161,44 @@ const PlantaBaixa = ({
     
     const coords = getCanvasCoordinates(e)
     setIsDrawing(true)
-    setStartPoint(coords)
+    
+    // Adicionar ponto ao polígono atual
+    setCurrentPolygon(prev => [...prev, coords])
   }
 
   const handleCanvasMouseMove = (e) => {
-    if (!isDrawing || !startPoint) return
+    if (!isDrawing) return
     
     const coords = getCanvasCoordinates(e)
-    const width = coords.x - startPoint.x
-    const height = coords.y - startPoint.y
-    
-    setTempRect({
-      x: width > 0 ? startPoint.x : coords.x,
-      y: height > 0 ? startPoint.y : coords.y,
-      width: Math.abs(width),
-      height: Math.abs(height)
-    })
+    setTempPoint(coords)
   }
 
   const handleCanvasMouseUp = (e) => {
-    if (!isDrawing || !startPoint || !selectedAmbiente) return
-    
-    const coords = getCanvasCoordinates(e)
-    const width = coords.x - startPoint.x
-    const height = coords.y - startPoint.y
-    
-    const newCoords = {
-      x: width > 0 ? startPoint.x : coords.x,
-      y: height > 0 ? startPoint.y : coords.y,
-      width: Math.abs(width),
-      height: Math.abs(height)
-    }
-    
-    // Só salvar se o retângulo tem tamanho mínimo
-    if (newCoords.width > 10 && newCoords.height > 10) {
-      onCoordenadasChange(selectedAmbiente, newCoords)
-    }
+    if (!isDrawing) return
     
     setIsDrawing(false)
-    setStartPoint(null)
-    setTempRect(null)
+    setTempPoint(null)
+  }
+
+  const finishPolygon = () => {
+    if (currentPolygon.length >= 3 && selectedAmbiente) {
+      // Converter coordenadas de pixels para percentuais
+      const canvas = canvasRef.current
+      const percentualCoords = currentPolygon.map(point => ({
+        x: `${((point.x / canvas.width) * 100).toFixed(1)}%`,
+        y: `${((point.y / canvas.height) * 100).toFixed(1)}%`
+      }))
+      
+      onCoordenadasChange(selectedAmbiente, percentualCoords)
+    }
+    
+    setCurrentPolygon([])
+    setSelectedAmbiente(null)
+  }
+
+  const cancelPolygon = () => {
+    setCurrentPolygon([])
+    setTempPoint(null)
     setSelectedAmbiente(null)
   }
 
@@ -210,7 +253,7 @@ const PlantaBaixa = ({
             <div className="mb-4 p-4 bg-blue-50 rounded-lg">
               <h3 className="font-medium mb-2">Modo de Edição Ativo</h3>
               <p className="text-sm text-gray-600 mb-3">
-                Selecione um ambiente abaixo e depois clique e arraste na planta para definir sua área.
+                Selecione um ambiente abaixo e depois clique em múltiplos pontos na planta para criar um polígono.
               </p>
               
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
@@ -220,7 +263,14 @@ const PlantaBaixa = ({
                     variant={selectedAmbiente === ambiente.id ? "default" : "outline"}
                     size="sm"
                     className="text-xs"
-                    onClick={() => setSelectedAmbiente(ambiente.id)}
+                    onClick={() => {
+                      if (selectedAmbiente === ambiente.id) {
+                        setSelectedAmbiente(null)
+                      } else {
+                        setSelectedAmbiente(ambiente.id)
+                        setCurrentPolygon([])
+                      }
+                    }}
                   >
                     {ambiente.nome}
                   </Button>
@@ -228,9 +278,34 @@ const PlantaBaixa = ({
               </div>
               
               {selectedAmbiente && (
-                <p className="text-sm text-blue-600 mt-2">
-                  Clique e arraste na planta para definir a área do ambiente: {ambientes.find(a => a.id === selectedAmbiente)?.nome}
-                </p>
+                <div className="mt-3 p-3 bg-white rounded border">
+                  <p className="text-sm text-blue-600 mb-2">
+                    <MousePointer className="h-4 w-4 inline mr-1" />
+                    Clique em múltiplos pontos na planta para criar o polígono do ambiente: {ambientes.find(a => a.id === selectedAmbiente)?.nome}
+                  </p>
+                  <p className="text-xs text-gray-500 mb-3">
+                    Pontos adicionados: {currentPolygon.length} (mínimo 3 para finalizar)
+                  </p>
+                  
+                  {currentPolygon.length >= 3 && (
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        onClick={finishPolygon}
+                        className="bg-green-600 hover:bg-green-700"
+                      >
+                        Finalizar Polígono
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={cancelPolygon}
+                      >
+                        Cancelar
+                      </Button>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -288,7 +363,7 @@ const PlantaBaixa = ({
                       />
                       <span className="text-sm font-medium">{ambiente.nome}</span>
                       <span className="text-xs text-gray-500">
-                        ({Math.round(coords.x)}, {Math.round(coords.y)}) - {Math.round(coords.width)}x{Math.round(coords.height)}
+                        {Array.isArray(coords) ? `${coords.length} pontos` : 'Coordenadas inválidas'}
                       </span>
                     </div>
                     {isEditMode && (
