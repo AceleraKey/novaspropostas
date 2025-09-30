@@ -1,0 +1,32 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  VITE_APP_TITLE = "Sistema de Propostas Unike"
+  VITE_APP_VERSION = "1.0.0"
+  VITE_COMPANY_NAME = "Unike Automação Premium"
+  VITE_COMPANY_EMAIL = "contato@unike.com.br"
+  VITE_COMPANY_PHONE = "(71) 99999-9999"
+  VITE_COMPANY_WEBSITE = "https://unike.com.br"
+  VITE_COMPANY_ADDRESS = "Salvador, BA"
+  NODE_VERSION = "18"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-XSS-Protection = "1; mode=block"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
