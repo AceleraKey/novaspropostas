@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs.j
 import { Upload, Camera, MapPin, User, Building, FileText, Zap, Volume2, Wifi, Cable, ArrowLeft, ArrowRight, CheckCircle } from 'lucide-react'
 import AmbientSelector from './components/AmbientSelector.jsx'
 import PlantaBaixa from './components/PlantaBaixa.jsx'
+import PlantaBaixaPreview from './components/PlantaBaixaPreview.jsx'
 import CalculadoraCustos from './components/CalculadoraCustos.jsx'
 import PropostaGenerator from './components/PropostaGenerator.jsx'
 import AdminPanel from './components/AdminPanel.jsx'
@@ -318,15 +319,28 @@ function App() {
                 </TabsList>
                 
                 <TabsContent value="ambientes" className="space-y-6">
-                  <AmbientSelector
-                    ambientes={ambientes}
-                    selectedAutomacao={selectedAutomacao}
-                    selectedSom={selectedSom}
-                    onSelectionChange={handleSelectionChange}
-                    onSmartpadToggle={handleSmartpadToggle}
-                    onSubwooferToggle={handleSubwooferToggle}
-                    onAmbienteUpdate={handleAmbienteUpdate}
-                  />
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div>
+                      <AmbientSelector
+                        ambientes={ambientes}
+                        selectedAutomacao={selectedAutomacao}
+                        selectedSom={selectedSom}
+                        onSelectionChange={handleSelectionChange}
+                        onSmartpadToggle={handleSmartpadToggle}
+                        onSubwooferToggle={handleSubwooferToggle}
+                        onAmbienteUpdate={handleAmbienteUpdate}
+                      />
+                    </div>
+                    <div>
+                      <PlantaBaixaPreview
+                        plantaBaixaUrl={plantaBaixaUrl}
+                        ambientes={ambientes}
+                        coordenadasAmbientes={coordenadasAmbientes}
+                        selectedAutomacao={selectedAutomacao}
+                        selectedSom={selectedSom}
+                      />
+                    </div>
+                  </div>
                 </TabsContent>
                 
                 <TabsContent value="planta">
@@ -337,6 +351,7 @@ function App() {
                     selectedAutomacao={selectedAutomacao}
                     selectedSom={selectedSom}
                     onCoordenadasChange={handleCoordenadasChange}
+                    onAmbienteUpdate={handleAmbienteUpdate}
                   />
                 </TabsContent>
                 

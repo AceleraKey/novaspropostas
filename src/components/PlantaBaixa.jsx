@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.j
 import { Button } from '@/components/ui/button.jsx'
 import { Input } from '@/components/ui/input.jsx'
 import { Label } from '@/components/ui/label.jsx'
-import { MapPin, Plus, Trash2, Edit3, MousePointer } from 'lucide-react'
+import { MapPin, Plus, Trash2, Edit3, MousePointer, Lightbulb, Tablet, Tv, Snowflake, Volume2, Move } from 'lucide-react'
 
 const PlantaBaixa = ({ 
   plantaBaixaUrl, 
@@ -11,13 +11,19 @@ const PlantaBaixa = ({
   coordenadasAmbientes = {},
   selectedAutomacao = new Set(),
   selectedSom = new Set(),
-  onCoordenadasChange 
+  onCoordenadasChange,
+  onAmbienteUpdate
 }) => {
   const [isEditMode, setIsEditMode] = useState(false)
   const [selectedAmbiente, setSelectedAmbiente] = useState(null)
   const [isDrawing, setIsDrawing] = useState(false)
   const [currentPolygon, setCurrentPolygon] = useState([])
   const [tempPoint, setTempPoint] = useState(null)
+  const [editingField, setEditingField] = useState(null)
+  const [editValues, setEditValues] = useState({})
+  const [highlightedAmbiente, setHighlightedAmbiente] = useState(null)
+  const [isMoving, setIsMoving] = useState(false)
+  const [moveOffset, setMoveOffset] = useState({ x: 0, y: 0 })
   const canvasRef = useRef(null)
   const imageRef = useRef(null)
 
@@ -31,7 +37,7 @@ const PlantaBaixa = ({
     }
   }
 
-  const drawPolygon = (ctx, points, fillColor, strokeColor) => {
+  const drawPolygon = (ctx, points, fillColor, strokeColor, lineWidth = 2) => {
     if (points.length < 3) return
     
     ctx.beginPath()
@@ -45,7 +51,7 @@ const PlantaBaixa = ({
     ctx.fillStyle = fillColor
     ctx.fill()
     ctx.strokeStyle = strokeColor
-    ctx.lineWidth = 2
+    ctx.lineWidth = lineWidth
     ctx.stroke()
   }
 
@@ -70,8 +76,14 @@ const PlantaBaixa = ({
       // Definir cor baseada na seleção - azul marinho com transparência
       let fillColor = 'rgba(0, 0, 128, 0.5)' // Azul marinho com 50% transparência
       let strokeColor = 'rgba(0, 0, 128, 1)' // Azul marinho sólido
+      let lineWidth = 2
       
-      if (isSelectedAutomacao && isSelectedSom) {
+      // Destacar ambiente selecionado
+      if (highlightedAmbiente === ambienteId) {
+        fillColor = 'rgba(255, 255, 0, 0.6)' // Amarelo para selecionado
+        strokeColor = 'rgba(255, 0, 0, 1)' // Vermelho para borda
+        lineWidth = 4
+      } else if (isSelectedAutomacao && isSelectedSom) {
         fillColor = 'rgba(147, 51, 234, 0.5)' // Roxo para ambos
         strokeColor = 'rgba(147, 51, 234, 1)'
       } else if (isSelectedAutomacao) {
@@ -91,7 +103,7 @@ const PlantaBaixa = ({
       }))
       
       // Desenhar polígono
-      drawPolygon(ctx, points, fillColor, strokeColor)
+      drawPolygon(ctx, points, fillColor, strokeColor, lineWidth)
       
       // Calcular centro do polígono para o label
       const centerX = points.reduce((sum, p) => sum + p.x, 0) / points.length
@@ -142,7 +154,7 @@ const PlantaBaixa = ({
 
   useEffect(() => {
     redrawCanvas()
-  }, [coordenadasAmbientes, selectedAutomacao, selectedSom, currentPolygon, tempPoint])
+  }, [coordenadasAmbientes, selectedAutomacao, selectedSom, currentPolygon, tempPoint, highlightedAmbiente])
 
   const getCanvasCoordinates = (e) => {
     const canvas = canvasRef.current
@@ -204,6 +216,107 @@ const PlantaBaixa = ({
 
   const removeAmbienteCoordenadas = (ambienteId) => {
     onCoordenadasChange(ambienteId, null)
+  }
+
+  const startEditing = (ambienteId, field, currentValue) => {
+    const fieldKey = `${ambienteId}-${field}`
+    setEditingField(fieldKey)
+    setEditValues(prev => ({
+      ...prev,
+      [fieldKey]: currentValue
+    }))
+  }
+
+  const saveEdit = (ambienteId, field) => {
+    const fieldKey = `${ambienteId}-${field}`
+    const newValue = parseInt(editValues[fieldKey]) || 0
+    
+    if (onAmbienteUpdate) {
+      onAmbienteUpdate(ambienteId, field, newValue)
+    }
+    
+    setEditingField(null)
+    setEditValues(prev => {
+      const newValues = { ...prev }
+      delete newValues[fieldKey]
+      return newValues
+    })
+  }
+
+  const cancelEdit = (ambienteId, field) => {
+    const fieldKey = `${ambienteId}-${field}`
+    setEditingField(null)
+    setEditValues(prev => {
+      const newValues = { ...prev }
+      delete newValues[fieldKey]
+      return newValues
+    })
+  }
+
+  const renderEditableField = (ambiente, field, value, icon, label) => {
+    const fieldKey = `${ambiente.id}-${field}`
+    const isEditing = editingField === fieldKey
+    const currentValue = editValues[fieldKey] !== undefined ? editValues[fieldKey] : value
+    const isValid = currentValue >= 0 && currentValue <= 20
+    
+    if (isEditing) {
+      return (
+        <div className="flex items-center gap-1">
+          {icon}
+          <Input
+            type="number"
+            min="0"
+            max="20"
+            value={currentValue}
+            onChange={(e) => setEditValues(prev => ({
+              ...prev,
+              [fieldKey]: e.target.value
+            }))}
+            className={`h-6 text-xs w-12 ${!isValid ? 'border-red-500' : ''}`}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && isValid) {
+                saveEdit(ambiente.id, field)
+              } else if (e.key === 'Escape') {
+                cancelEdit(ambiente.id, field)
+              }
+            }}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 w-6 p-0 text-green-600 hover:text-green-700"
+            onClick={() => isValid && saveEdit(ambiente.id, field)}
+            disabled={!isValid}
+          >
+            ✓
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 w-6 p-0 text-red-600 hover:text-red-700"
+            onClick={() => cancelEdit(ambiente.id, field)}
+          >
+            ✗
+          </Button>
+        </div>
+      )
+    }
+    
+    return (
+      <div className="flex items-center gap-1 group">
+        {icon}
+        <span className="text-xs">{value} {label}</span>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-4 w-4 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+          onClick={() => startEditing(ambiente.id, field, value)}
+          title={`Editar ${label.toLowerCase()}`}
+        >
+          <Edit3 className="h-3 w-3" />
+        </Button>
+      </div>
+    )
   }
 
   if (!plantaBaixaUrl) {
@@ -328,61 +441,110 @@ const PlantaBaixa = ({
             />
           </div>
           
-          {/* Lista de ambientes mapeados */}
+          {/* Lista de ambientes com quantitativos */}
           <div className="mt-4">
-            <h3 className="font-medium mb-2">Ambientes Mapeados</h3>
-            <div className="space-y-2">
-              {Object.entries(coordenadasAmbientes).map(([ambienteId, coords]) => {
-                const ambiente = ambientes.find(a => a.id === ambienteId)
-                if (!ambiente) return null
-                
-                const isSelectedAutomacao = selectedAutomacao.has(ambienteId)
-                const isSelectedSom = selectedSom.has(ambienteId)
+            <h3 className="font-medium mb-2">Ambientes e Quantitativos</h3>
+            <div className="space-y-3">
+              {ambientes.map(ambiente => {
+                const coords = coordenadasAmbientes[ambiente.id]
+                const isSelectedAutomacao = selectedAutomacao.has(ambiente.id)
+                const isSelectedSom = selectedSom.has(ambiente.id)
+                const isHighlighted = highlightedAmbiente === ambiente.id
                 
                 return (
-                  <div key={ambienteId} className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                    <div className="flex items-center gap-2">
-                      <div 
-                        className="w-4 h-4 rounded border-2"
-                        style={{
-                          backgroundColor: isSelectedAutomacao && isSelectedSom 
-                            ? 'rgba(147, 51, 234, 0.4)'
-                            : isSelectedAutomacao 
-                              ? (ambiente.highlight ? 'rgba(202, 138, 4, 0.4)' : 'rgba(23, 37, 84, 0.4)')
-                              : isSelectedSom 
-                                ? 'rgba(107, 33, 168, 0.4)'
-                                : 'rgba(200, 200, 200, 0.3)',
-                          borderColor: isSelectedAutomacao && isSelectedSom 
-                            ? 'rgba(147, 51, 234, 1)'
-                            : isSelectedAutomacao 
-                              ? (ambiente.highlight ? 'rgba(202, 138, 4, 1)' : 'rgba(23, 37, 84, 1)')
-                              : isSelectedSom 
-                                ? 'rgba(107, 33, 168, 1)'
-                                : 'rgba(100, 100, 100, 0.8)'
-                        }}
-                      />
-                      <span className="text-sm font-medium">{ambiente.nome}</span>
-                      <span className="text-xs text-gray-500">
-                        {Array.isArray(coords) ? `${coords.length} pontos` : 'Coordenadas inválidas'}
-                      </span>
+                  <div 
+                    key={ambiente.id} 
+                    className={`p-3 rounded-lg border-2 transition-all cursor-pointer ${
+                      isHighlighted 
+                        ? 'border-yellow-400 bg-yellow-50' 
+                        : 'border-gray-200 bg-gray-50 hover:bg-gray-100'
+                    }`}
+                    onClick={() => {
+                      if (coords) {
+                        setHighlightedAmbiente(isHighlighted ? null : ambiente.id)
+                      }
+                    }}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <div 
+                          className="w-4 h-4 rounded border-2"
+                          style={{
+                            backgroundColor: isSelectedAutomacao && isSelectedSom 
+                              ? 'rgba(147, 51, 234, 0.4)'
+                              : isSelectedAutomacao 
+                                ? (ambiente.highlight ? 'rgba(202, 138, 4, 0.4)' : 'rgba(0, 0, 128, 0.4)')
+                                : isSelectedSom 
+                                  ? 'rgba(107, 33, 168, 0.4)'
+                                  : 'rgba(0, 0, 128, 0.3)',
+                            borderColor: isSelectedAutomacao && isSelectedSom 
+                              ? 'rgba(147, 51, 234, 1)'
+                              : isSelectedAutomacao 
+                                ? (ambiente.highlight ? 'rgba(202, 138, 4, 1)' : 'rgba(0, 0, 128, 1)')
+                                : isSelectedSom 
+                                  ? 'rgba(107, 33, 168, 1)'
+                                  : 'rgba(0, 0, 128, 0.8)'
+                          }}
+                        />
+                        <span className="font-medium">{ambiente.nome}</span>
+                        {coords && (
+                          <span className="text-xs text-gray-500">
+                            ({coords.length} pontos)
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex gap-1">
+                        {coords && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 w-6 p-0"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setHighlightedAmbiente(isHighlighted ? null : ambiente.id)
+                            }}
+                            title="Selecionar na planta"
+                          >
+                            <Move className="h-3 w-3" />
+                          </Button>
+                        )}
+                        {isEditMode && coords && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 w-6 p-0 text-red-600 hover:text-red-700"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              removeAmbienteCoordenadas(ambiente.id)
+                            }}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    {isEditMode && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeAmbienteCoordenadas(ambienteId)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
+                    
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="space-y-1">
+                        <div className="font-medium text-gray-700">Automação:</div>
+                        {renderEditableField(ambiente, 'circuitos', ambiente.circuitos, <Lightbulb className="h-3 w-3" />, 'Circuitos')}
+                        {renderEditableField(ambiente, 'smartpads_originais', ambiente.smartpads_originais, <Tablet className="h-3 w-3" />, 'Smartpads')}
+                        {renderEditableField(ambiente, 'tvs', ambiente.tvs, <Tv className="h-3 w-3" />, 'TV')}
+                        {renderEditableField(ambiente, 'ar_condicionados', ambiente.ar_condicionados, <Snowflake className="h-3 w-3" />, 'Ar Cond.')}
+                      </div>
+                      <div className="space-y-1">
+                        <div className="font-medium text-gray-700">Som:</div>
+                        {renderEditableField(ambiente, 'caixas_som', ambiente.caixas_som, <Volume2 className="h-3 w-3" />, 'Caixas')}
+                      </div>
+                    </div>
                   </div>
                 )
               })}
             </div>
             
-            {Object.keys(coordenadasAmbientes).length === 0 && (
+            {ambientes.length === 0 && (
               <p className="text-sm text-gray-500 italic">
-                Nenhum ambiente mapeado ainda. Use o modo de edição para mapear os ambientes.
+                Nenhum ambiente importado ainda. Importe as coordenadas no formulário inicial.
               </p>
             )}
           </div>
