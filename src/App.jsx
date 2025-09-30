@@ -12,6 +12,9 @@ import PlantaBaixa from './components/PlantaBaixa.jsx'
 import CalculadoraCustos from './components/CalculadoraCustos.jsx'
 import PropostaGenerator from './components/PropostaGenerator.jsx'
 import AdminPanel from './components/AdminPanel.jsx'
+import CoordenadasImporter from './components/CoordenadasImporter.jsx'
+import PlanilhaImporter from './components/PlanilhaImporter.jsx'
+import ProdutosManager from './components/ProdutosManager.jsx'
 import './App.css'
 
 // Dados de ambientes padrão baseados no código Paulinho
@@ -166,6 +169,107 @@ function App() {
     ))
   }
 
+  const handleImportCoordenadas = (coordenadasData) => {
+    // Criar novos ambientes baseados nas coordenadas importadas
+    const novosAmbientes = coordenadasData.map((item, index) => {
+      const ambienteExistente = ambientes.find(a => a.nome.toLowerCase() === item.nome.toLowerCase())
+      
+      if (ambienteExistente) {
+        // Atualizar ambiente existente com coordenadas
+        return {
+          ...ambienteExistente,
+          coordenadas: item.coordenadas
+        }
+      } else {
+        // Criar novo ambiente
+        return {
+          id: `ambiente-${Date.now()}-${index}`,
+          nome: item.nome,
+          circuitos: 0,
+          tvs: 0,
+          ar_condicionados: 0,
+          smartpads_originais: 0,
+          smartpads_incluidos: false,
+          caixas_som: 0,
+          tem_subwoofer: null,
+          coordenadas: item.coordenadas
+        }
+      }
+    })
+
+    // Atualizar ambientes existentes e adicionar novos
+    const ambientesAtualizados = ambientes.map(ambiente => {
+      const novoAmbiente = novosAmbientes.find(n => n.nome.toLowerCase() === ambiente.nome.toLowerCase())
+      return novoAmbiente || ambiente
+    })
+
+    // Adicionar novos ambientes que não existiam
+    const ambientesExistentes = ambientes.map(a => a.nome.toLowerCase())
+    const novosAmbientesParaAdicionar = novosAmbientes.filter(n => 
+      !ambientesExistentes.includes(n.nome.toLowerCase())
+    )
+
+    setAmbientes([...ambientesAtualizados, ...novosAmbientesParaAdicionar])
+    
+    // Atualizar coordenadas na planta baixa
+    const coordenadasMap = {}
+    novosAmbientes.forEach(ambiente => {
+      if (ambiente.coordenadas) {
+        coordenadasMap[ambiente.id] = ambiente.coordenadas
+      }
+    })
+    setCoordenadasAmbientes(prev => ({ ...prev, ...coordenadasMap }))
+  }
+
+  const handleExportAmbientes = () => {
+    const csvContent = generateCSVTemplate()
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'ambientes_quantitativos.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const generateCSVTemplate = () => {
+    const headers = ['Ambiente', 'Circuitos', 'Smartpads', 'TVs', 'Ar Condicionados', 'Caixas de Som']
+    const rows = ambientes.map(ambiente => [
+      ambiente.nome,
+      ambiente.circuitos || 0,
+      ambiente.smartpads_originais || 0,
+      ambiente.tvs || 0,
+      ambiente.ar_condicionados || 0,
+      ambiente.caixas_som || 0
+    ])
+    
+    const csvContent = [headers, ...rows].map(row => 
+      row.map(cell => `"${cell}"`).join(',')
+    ).join('\n')
+    
+    return csvContent
+  }
+
+  const handleImportQuantitativos = (quantitativosData) => {
+    quantitativosData.forEach(item => {
+      const ambiente = ambientes.find(a => a.nome.toLowerCase() === item.Ambiente.toLowerCase())
+      if (ambiente) {
+        setAmbientes(prev => prev.map(a => 
+          a.id === ambiente.id 
+            ? {
+                ...a,
+                circuitos: item.Circuitos || 0,
+                smartpads_originais: item.Smartpads || 0,
+                tvs: item.TVs || 0,
+                ar_condicionados: item['Ar Condicionados'] || 0,
+                caixas_som: item['Caixas de Som'] || 0
+              }
+            : a
+        ))
+      }
+    })
+  }
+
   const voltarParaFormulario = () => {
     setCurrentView('form')
   }
@@ -223,9 +327,11 @@ function App() {
             {/* Coluna Principal - Seleção e Planta */}
             <div className="lg:col-span-3 space-y-8">
               <Tabs defaultValue="ambientes" className="w-full">
-                <TabsList className="grid w-full grid-cols-4">
+                <TabsList className="grid w-full grid-cols-6">
                   <TabsTrigger value="ambientes">Seleção de Ambientes</TabsTrigger>
                   <TabsTrigger value="planta">Planta Baixa</TabsTrigger>
+                  <TabsTrigger value="coordenadas">Importar Coordenadas</TabsTrigger>
+                  <TabsTrigger value="planilha">Importar Planilha</TabsTrigger>
                   <TabsTrigger value="proposta">Gerar Proposta</TabsTrigger>
                   <TabsTrigger value="admin">Administração</TabsTrigger>
                 </TabsList>
@@ -276,12 +382,31 @@ function App() {
                   />
                 </TabsContent>
                 
-                <TabsContent value="admin">
-                  <AdminPanel
-                    onProdutosChange={(novosProdutos) => {
-                      console.log('Produtos atualizados:', novosProdutos)
-                    }}
+                <TabsContent value="coordenadas">
+                  <CoordenadasImporter
+                    onImportCoordenadas={handleImportCoordenadas}
+                    onExportAmbientes={handleExportAmbientes}
+                    ambientes={ambientes}
                   />
+                </TabsContent>
+                
+                <TabsContent value="planilha">
+                  <PlanilhaImporter
+                    ambientes={ambientes}
+                    onImportQuantitativos={handleImportQuantitativos}
+                    onExportQuantitativos={handleExportAmbientes}
+                  />
+                </TabsContent>
+                
+                <TabsContent value="admin">
+                  <div className="space-y-6">
+                    <AdminPanel
+                      onProdutosChange={(novosProdutos) => {
+                        console.log('Produtos atualizados:', novosProdutos)
+                      }}
+                    />
+                    <ProdutosManager />
+                  </div>
                 </TabsContent>
               </Tabs>
             </div>
