@@ -1,4 +1,5 @@
 // Banco de dados de produtos para o sistema de propostas
+import { PRODUTOS_HOME_MANAGER } from './produtosAutomacao.js'
 
 export const PRODUTOS_SONORIZACAO = [
   {
@@ -75,104 +76,8 @@ export const PRODUTOS_SONORIZACAO = [
   }
 ]
 
-export const PRODUTOS_AUTOMACAO = [
-  {
-    id: 'central-automacao',
-    nome: 'Central de Automação',
-    categoria: 'automacao',
-    subcategoria: 'central',
-    preco: 4500.00,
-    descricao: 'Central de controle para automação residencial',
-    especificacoes: ['32 circuitos', 'Wi-Fi integrado', 'App mobile'],
-    marca: 'Lutron',
-    modelo: 'HomeWorks QS',
-    unidade: 'unidade'
-  },
-  {
-    id: 'modulo-home-one',
-    nome: 'Módulo Home One',
-    categoria: 'automacao',
-    subcategoria: 'modulos',
-    preco: 850.00,
-    descricao: 'Módulo de expansão para central de automação',
-    especificacoes: ['16 circuitos adicionais', 'Comunicação via bus', 'LEDs de status'],
-    marca: 'Lutron',
-    modelo: 'HOM-16',
-    unidade: 'unidade'
-  },
-  {
-    id: 'central-ir',
-    nome: 'Central IR',
-    categoria: 'automacao',
-    subcategoria: 'controle',
-    preco: 1200.00,
-    descricao: 'Central de controle por infravermelho',
-    especificacoes: ['4 emissores IR', 'Aprendizado universal', 'Controle de ar condicionado'],
-    marca: 'Lutron',
-    modelo: 'IR-4',
-    unidade: 'unidade'
-  },
-  {
-    id: 'emissor-ir',
-    nome: 'Emissor IR',
-    categoria: 'automacao',
-    subcategoria: 'controle',
-    preco: 45.00,
-    descricao: 'Emissor de sinal infravermelho',
-    especificacoes: ['Alcance: 15m', 'LED de alta potência', 'Cabo 3m'],
-    marca: 'Lutron',
-    modelo: 'IR-EM',
-    unidade: 'unidade'
-  },
-  {
-    id: 'smartpad',
-    nome: 'Smartpad',
-    categoria: 'automacao',
-    subcategoria: 'interfaces',
-    preco: 320.00,
-    descricao: 'Interface touch para controle de automação',
-    especificacoes: ['Tela 7"', 'Wi-Fi', 'Bateria recarregável'],
-    marca: 'Lutron',
-    modelo: 'Pico',
-    unidade: 'unidade'
-  },
-  {
-    id: 'sensor-presenca',
-    nome: 'Sensor de Presença',
-    categoria: 'automacao',
-    subcategoria: 'sensores',
-    preco: 180.00,
-    descricao: 'Sensor de presença para automação de iluminação',
-    especificacoes: ['Alcance: 8m', 'Ângulo: 180°', 'Tempo ajustável'],
-    marca: 'Lutron',
-    modelo: 'MS-OPS2',
-    unidade: 'unidade'
-  },
-  {
-    id: 'dimmer-led',
-    nome: 'Dimmer LED',
-    categoria: 'automacao',
-    subcategoria: 'dimmers',
-    preco: 95.00,
-    descricao: 'Dimmer para lâmpadas LED',
-    especificacoes: ['600W', 'Compatível com LED', 'Fade suave'],
-    marca: 'Lutron',
-    modelo: 'DVRP-253P',
-    unidade: 'unidade'
-  },
-  {
-    id: 'servico-instalacao-automacao',
-    nome: 'Serviço de Instalação Automação',
-    categoria: 'automacao',
-    subcategoria: 'servicos',
-    preco: 200.00,
-    descricao: 'Instalação e configuração de sistema de automação',
-    especificacoes: ['Instalação de dimmers', 'Configuração de sensores', 'Programação de cenas'],
-    marca: 'Unike',
-    modelo: 'Instalação',
-    unidade: 'hora'
-  }
-]
+// Integrar produtos Home Manager
+export const PRODUTOS_AUTOMACAO = [...PRODUTOS_HOME_MANAGER]
 
 export const PRODUTOS_REDE = [
   {
